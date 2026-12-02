@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+   <head>
+      <style>
+         body, html {
+         margin: 0;
+         padding: 0;
+         overflow: hidden;
+         }
+      </style>
+      <link rel="icon" href="/icon.ico">
+   </head>
+   <body>
+      <img id="received-image" style="width: 100vw; height: 100vh; object-fit: contain; border: 1px solid black;" src="/waiting.png" />
+      <script>
+         const host = window.location.host;
+         const receivedImage = document.getElementById('received-image');
+         let ws;
+         let isSharing = false;
+         let lastDataTime = Date.now();
+         const waitingImage = '/waiting.png';
+         const timeoutDuration = 5000; // 5 secs
+
+         ws = new WebSocket('ws://' + host + '/ws');
+
+         ws.onmessage = (event) => {
+           if (typeof event.data === 'string') {
+             try {
+               const data = JSON.parse(event.data);
+               if (data.type === 'user_count') {
+                 const userCountElement = document.getElementById('user-count');
+                 if (userCountElement) {
+                   userCountElement.textContent = data.count;
+                 }
+               }
+             } catch (e) {
+               console.error('Invalid message:', event.data);
+             }
+           } else {
+             const blob = new Blob([event.data], { type: 'image/jpeg' });
+             const url = URL.createObjectURL(blob);
+             receivedImage.src = url;
+             lastDataTime = Date.now();
+           }
+         };
+
+         setInterval(() => {
+           if (Date.now() - lastDataTime > timeoutDuration) {
+             receivedImage.src = waitingImage;
+           }
+         }, 1000); 
+
+         ws.onerror = (error) => {
+           console.error('WebSocket error:', error);
+           receivedImage.src = waitingImage; 
+         };
+
+         ws.onclose = () => {
+           console.log('WebSocket connection closed');
+           receivedImage.src = waitingImage; 
+         };
+      </script>
+   </body>
+</html>
